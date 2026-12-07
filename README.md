@@ -18,6 +18,8 @@
 
 ---
 
+> **Looking for the whole irnoti API?** This package covers the SMS panel services only. The full SDK (SMS, OTP, email, push, voice/VoIP, AI, phonebook and more) is `irnoti/laravel` on Packagist: [packagist.org/packages/irnoti/laravel](https://packagist.org/packages/irnoti/laravel) · [source](https://github.com/irnoti/laravel-sdk) · `composer require irnoti/laravel`
+
 ## Why this package
 
 irnoti gives every customer a REST API keyed by a per-account **access key** (`irn_live_…` / `irn_test_…`) — documented at [irnoti.com/docs](https://irnoti.com/docs) (interactive OpenAPI at `/api/docs` on the API host). This SDK is a thin, typed Laravel wrapper around it:
