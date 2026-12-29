@@ -320,7 +320,7 @@ $client->sms()->send(to: $customer->mobile, message: 'Welcome aboard!');
 | `base_url`    | `IRNOTI_API_BASE_URL`    | `https://api.irnoti.com` | Root of the API (the client appends `/v1`).                      |
 | `key`         | `IRNOTI_API_KEY`         | —                        | Your access key from `the API keys page`.                      |
 | `timeout`     | `IRNOTI_API_TIMEOUT`     | `15`                     | Per-request timeout, in seconds.                                 |
-| `retry.times` | `IRNOTI_API_RETRY_TIMES` | `1`                      | Attempts for transient network failures (`1` disables retrying). |
+| `retry.times` | `IRNOTI_API_RETRY_TIMES` | `2`                      | Total attempts, only where safe (`1` disables retrying).         |
 | `retry.sleep` | `IRNOTI_API_RETRY_SLEEP` | `200`                    | Delay between retries, in milliseconds.                          |
 
 ## Testing
@@ -347,12 +347,12 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 | Question | Today |
 |---|---|
-| Stable API versioning? | One version, `/v1`. No published deprecation policy yet. |
-| Automated API contract tests? | Partly: routes and methods are tested; request/response schemas are not. |
-| Are breaking changes managed? | No published notice period yet. Pin the SDK version. |
-| Same retry policy everywhere? | No. This package does not retry by default; see the warning before enabling it. |
+| Stable API versioning? | `/v1`. Breaking changes get at least 6 months' notice, with `Deprecation` and `Sunset` headers. |
+| Automated API contract tests? | Yes on the platform: routes, request schemas and the answers of the main endpoints. |
+| Are breaking changes managed? | Yes: 6 months' notice. Pin the SDK version. |
+| Same retry policy everywhere? | One rule for the server SDKs; mobile SDKs and webhooks have their own. This package retries once: safe calls, and a short `429`. |
 | Rate limits per account, key, IP, service? | By client IP and endpoint, plus an optional daily quota per account. **Not** per access key. |
-| Webhook retry and replay? | Retry: yes, 6 attempts over about 8.5 hours. Replay: **no**. |
+| Webhook retry and replay? | Retry: yes, 6 attempts over about 8.5 hours. Replay: yes, from the panel. |
 | Published SLA / response time? | No. Live status: [irnoti.com/server-status](https://irnoti.com/server-status). |
 
 Details: **[docs/RELIABILITY.md](docs/RELIABILITY.md)**.
