@@ -343,6 +343,20 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
+## Reliability and API guarantees
+
+| Question | Today |
+|---|---|
+| Stable API versioning? | One version, `/v1`. No published deprecation policy yet. |
+| Automated API contract tests? | Partly: routes and methods are tested; request/response schemas are not. |
+| Are breaking changes managed? | No published notice period yet. Pin the SDK version. |
+| Same retry policy everywhere? | No. This package does not retry by default; see the warning before enabling it. |
+| Rate limits per account, key, IP, service? | By client IP and endpoint, plus an optional daily quota per account. **Not** per access key. |
+| Webhook retry and replay? | Retry: yes, 6 attempts over about 8.5 hours. Replay: **no**. |
+| Published SLA / response time? | No. Live status: [irnoti.com/server-status](https://irnoti.com/server-status). |
+
+Details: **[docs/RELIABILITY.md](docs/RELIABILITY.md)**.
+
 ## License
 
 Released under the [MIT License](LICENSE.md).
