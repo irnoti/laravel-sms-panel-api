@@ -41,12 +41,13 @@ return [
     | Retries
     |--------------------------------------------------------------------------
     |
-    | Automatic retry count + delay (ms) for transient network failures.
-    | Set 'times' to 1 to disable retrying.
+    | 'times' is the total number of attempts (1 disables retrying), 'sleep' the delay in ms.
+    | Network errors and 5xx are retried only for GET/HEAD and for send endpoints called
+    | with an idempotency key. A 429 with Retry-After of 10s or less is retried for any call.
     |
     */
     'retry' => [
-        'times' => (int) env('IRNOTI_API_RETRY_TIMES', 1),
+        'times' => (int) env('IRNOTI_API_RETRY_TIMES', 2),
         'sleep' => (int) env('IRNOTI_API_RETRY_SLEEP', 200),
     ],
 
