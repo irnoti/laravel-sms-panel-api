@@ -2,7 +2,9 @@
 
 namespace Irnoti\SmsPanelApi;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Irnoti\SmsPanelApi\Exceptions\IrnotiApiException;
@@ -31,11 +33,17 @@ class IrnotiClient
 {
     private const API_PREFIX = '/v1';
 
+    /** The only POST endpoints where the server deduplicates on `Idempotency-Key`. */
+    private const IDEMPOTENT_PATHS = '#^/(sms/(send|pattern|sos)|project-sms/(send|pattern)|email/send|botbuilder/bots/[^/]+/(send|otp)|number-banks/send|video/jobs)$#';
+
+    /** A `429` asking for a longer wait than this is returned to the caller instead. */
+    private const MAX_RETRY_AFTER = 10;
+
     public function __construct(
         protected string $baseUrl,
         protected ?string $apiKey,
         protected int $timeout = 15,
-        protected int $retryTimes = 1,
+        protected int $retryTimes = 2,
         protected int $retrySleep = 200,
     ) {}
 
@@ -49,7 +57,7 @@ class IrnotiClient
             baseUrl: $baseUrl ?? config('sms-panel-api.base_url', 'https://api.irnoti.com'),
             apiKey: $apiKey,
             timeout: (int) config('sms-panel-api.timeout', 15),
-            retryTimes: (int) config('sms-panel-api.retry.times', 1),
+            retryTimes: (int) config('sms-panel-api.retry.times', 2),
             retrySleep: (int) config('sms-panel-api.retry.sleep', 200),
         );
     }
@@ -137,7 +145,9 @@ class IrnotiClient
     {
         $method = strtolower($method);
         $uri = self::API_PREFIX . $path;
-        $pending = $this->pendingRequest()->withHeaders($headers);
+        $repeatable = in_array($method, ['get', 'head'], true)
+            || (isset($headers['Idempotency-Key']) && preg_match(self::IDEMPOTENT_PATHS, $path) === 1);
+        $pending = $this->pendingRequest(repeatable: $repeatable)->withHeaders($headers);
 
         $response = $method === 'get'
             ? $pending->get($uri, $payload)
@@ -161,7 +171,7 @@ class IrnotiClient
         return $this->unwrap($response);
     }
 
-    protected function pendingRequest(bool $json = true): PendingRequest
+    protected function pendingRequest(bool $json = true, bool $repeatable = false): PendingRequest
     {
         $pending = Http::baseUrl($this->baseUrl)
             ->withToken((string) $this->apiKey)
@@ -170,7 +180,43 @@ class IrnotiClient
         // A forced JSON content type would stop Guzzle from adding the multipart boundary.
         return ($json ? $pending->asJson() : $pending)
             ->timeout($this->timeout)
-            ->retry($this->retryTimes, $this->retrySleep, throw: false);
+            ->retry(
+                max(1, $this->retryTimes),
+                fn (int $attempt, ?\Throwable $e = null) => ($wait = $this->retryAfter($e)) !== null ? $wait * 1000 : $this->retrySleep,
+                fn (\Throwable $e) => $this->shouldRetry($e, $repeatable),
+                throw: false,
+            );
+    }
+
+    /**
+     * A rate-limited request never ran, so any method may be sent again. A network error or a
+     * 5xx leaves the outcome unknown, so only a repeatable request is sent again.
+     */
+    private function shouldRetry(\Throwable $e, bool $repeatable): bool
+    {
+        if ($e instanceof ConnectionException) {
+            return $repeatable;
+        }
+        if (! $e instanceof RequestException) {
+            return false;
+        }
+        if ($e->response->status() === 429) {
+            $wait = $this->retryAfter($e);
+
+            return $wait !== null && $wait <= self::MAX_RETRY_AFTER;
+        }
+
+        return $repeatable && $e->response->serverError();
+    }
+
+    private function retryAfter(?\Throwable $e): ?int
+    {
+        if (! $e instanceof RequestException || $e->response->status() !== 429) {
+            return null;
+        }
+        $value = $e->response->header('Retry-After');
+
+        return ctype_digit($value) ? (int) $value : null;
     }
 
     /**
